@@ -109,8 +109,8 @@ import eu.kanade.tachiyomi.util.system.isNightMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
-import exh.log.xLogD
 import eu.kanade.tachiyomi.util.view.setComposeContent
+import exh.log.xLogD
 import exh.source.isEhBasedSource
 import exh.util.defaultReaderType
 import exh.util.mangaType
