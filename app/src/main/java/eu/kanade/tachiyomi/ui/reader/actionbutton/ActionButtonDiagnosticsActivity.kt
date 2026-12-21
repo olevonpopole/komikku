@@ -65,21 +65,27 @@ class ActionButtonDiagnosticsActivity : Activity() {
         }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
-                text = "Run"
-                setOnClickListener { runShell(command.text.toString()) }
-            })
-            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
-                text = "Clear"
-                setOnClickListener { output.text = "" }
-            })
-            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
-                text = "Copy all"
-                setOnClickListener {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", output.text))
-                }
-            })
+            addView(
+                Button(this@ActionButtonDiagnosticsActivity).apply {
+                    text = "Run"
+                    setOnClickListener { runShell(command.text.toString()) }
+                },
+            )
+            addView(
+                Button(this@ActionButtonDiagnosticsActivity).apply {
+                    text = "Clear"
+                    setOnClickListener { output.text = "" }
+                },
+            )
+            addView(
+                Button(this@ActionButtonDiagnosticsActivity).apply {
+                    text = "Copy all"
+                    setOnClickListener {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", output.text))
+                    }
+                },
+            )
         }
         setContentView(
             LinearLayout(this).apply {
