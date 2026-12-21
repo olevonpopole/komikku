@@ -10,6 +10,10 @@ import android.hardware.SensorManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import rikka.shizuku.Shizuku
@@ -39,10 +43,54 @@ class ActionButtonDiagnosticsActivity : Activity() {
             typeface = Typeface.MONOSPACE
             textSize = 11f
             setTextIsSelectable(true)
-            setPadding(24, 96, 24, 96)
+            setPadding(8, 8, 8, 96)
         }
         scroll = ScrollView(this).apply { addView(output) }
-        setContentView(scroll)
+
+        // Shell over Shizuku: presets for finding the driver switch that enables swipe reporting
+        val command = EditText(this).apply {
+            hint = "shell command"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+        }
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        PRESETS.forEach { (label, cmd) ->
+            presets.addView(
+                Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    setOnClickListener { command.setText(cmd) }
+                },
+            )
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
+                text = "Run"
+                setOnClickListener { runShell(command.text.toString()) }
+            })
+            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
+                text = "Clear"
+                setOnClickListener { output.text = "" }
+            })
+            addView(Button(this@ActionButtonDiagnosticsActivity).apply {
+                text = "Copy all"
+                setOnClickListener {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", output.text))
+                }
+            })
+        }
+        setContentView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16, 96, 16, 0)
+                addView(HorizontalScrollView(this@ActionButtonDiagnosticsActivity).apply { addView(presets) })
+                addView(command)
+                addView(actions)
+                addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            },
+        )
 
         append("== Sensors ==")
         val sensors = (getSystemService(Context.SENSOR_SERVICE) as SensorManager).getSensorList(Sensor.TYPE_ALL)
@@ -58,17 +106,35 @@ class ActionButtonDiagnosticsActivity : Activity() {
         }
     }
 
+    private fun newProcess(vararg cmd: String): Process {
+        // newProcess is hidden in Shizuku API 13, but still available for shell commands
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java,
+        ).apply { isAccessible = true }
+        return method.invoke(null, arrayOf(*cmd), null, null) as Process
+    }
+
+    private fun runShell(cmd: String) {
+        if (cmd.isBlank()) return
+        append("\n$ $cmd")
+        thread(name = "shell") {
+            try {
+                val proc = newProcess("sh", "-c", "$cmd 2>&1")
+                BufferedReader(InputStreamReader(proc.inputStream)).useLines { lines -> lines.forEach(::append) }
+                append("[exit ${proc.waitFor()}]")
+            } catch (e: Throwable) {
+                append("failed: $e")
+            }
+        }
+    }
+
     private fun startGetevent() {
         thread(name = "getevent") {
             try {
-                // newProcess is hidden in Shizuku API 13, but still available for shell commands
-                val method = Shizuku::class.java.getDeclaredMethod(
-                    "newProcess",
-                    Array<String>::class.java,
-                    Array<String>::class.java,
-                    String::class.java,
-                ).apply { isAccessible = true }
-                fun run(vararg cmd: String) = method.invoke(null, arrayOf(*cmd), null, null) as Process
+                fun run(vararg cmd: String) = newProcess(*cmd)
 
                 append("== Input devices (getevent -pl) ==")
                 val info = run("getevent", "-pl")
@@ -106,6 +172,24 @@ class ActionButtonDiagnosticsActivity : Activity() {
 
     companion object {
         private const val REQUEST_CODE = 4711
+
+        private const val SPB_SNAPSHOT =
+            "for f in $(find /sys -ipath '*spb*' -type f 2>/dev/null | head -300); " +
+                "do echo \"$f=$(head -c 120 $f 2>/dev/null | tr '\\n' ' ')\"; done"
+
+        private val PRESETS = listOf(
+            "event7 driver" to "ls -la /sys/class/input/event7/device/ /sys/class/input/event8/device/; " +
+                "readlink -f /sys/class/input/event7/device/device",
+            "find spb" to "find /sys /proc /dev -iname '*spb*' 2>/dev/null | head -150",
+            "spb values" to SPB_SNAPSHOT,
+            "values in 10s" to "sleep 10; $SPB_SNAPSHOT",
+            "services" to "service list | grep -iE 'spb|key|button|side|press|slide'",
+            "props" to "getprop | grep -iE 'spb|sidekey|side_key|camerakey|slide|press'",
+            "processes" to "ps -A | grep -iE 'spb|key|button|slide|press|honor|hihonor' | head -60",
+            "settings" to "settings list system | grep -iE 'spb|key|button|slide'; " +
+                "settings list secure | grep -iE 'spb|key|button|slide'; " +
+                "settings list global | grep -iE 'spb|key|button|slide'",
+        )
 
         fun newIntent(context: Context) = Intent(context, ActionButtonDiagnosticsActivity::class.java)
     }
