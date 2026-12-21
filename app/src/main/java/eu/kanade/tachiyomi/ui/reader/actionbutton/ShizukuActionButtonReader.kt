@@ -35,8 +35,10 @@ class ShizukuActionButtonReader(
     private val onScroll: (forward: Boolean, magnitude: Int) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
+
     @Volatile
     private var process: Process? = null
+
     @Volatile
     private var reading = false
     private val lastPulse = HashMap<String, Long>()
