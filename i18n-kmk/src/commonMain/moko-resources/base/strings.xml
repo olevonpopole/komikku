@@ -259,6 +259,8 @@
     <string name="action_button_learn_done">Action button learned</string>
     <string name="action_button_accessibility_label">Komikku reader action button</string>
     <string name="action_button_accessibility_description">Lets the Komikku reader receive side/action button presses that the system does not pass to apps. Key events are only used while the reader is open and are not stored or sent anywhere.</string>
+    <string name="pref_action_button_diagnostics">Button diagnostics (Shizuku)</string>
+    <string name="pref_action_button_diagnostics_summary">Lists sensors and shows raw input events via Shizuku</string>
     <string name="pref_action_button_accessibility">Accessibility service</string>
     <string name="pref_action_button_accessibility_summary">If your button sends nothing, enable the Komikku service here so the reader can receive it</string>
 </resources>

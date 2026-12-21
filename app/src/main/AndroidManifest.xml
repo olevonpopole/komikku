@@ -253,6 +253,9 @@
         </receiver>
 
         <!-- KMK -->
+        <activity
+            android:name=".ui.reader.actionbutton.ActionButtonDiagnosticsActivity"
+            android:exported="false" />
         <service
             android:name=".ui.reader.actionbutton.ActionButtonAccessibilityService"
             android:exported="false"

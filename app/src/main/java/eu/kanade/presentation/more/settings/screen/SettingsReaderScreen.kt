@@ -588,6 +588,16 @@ object SettingsReaderScreen : SearchableSettings {
                         )
                     },
                 ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.pref_action_button_diagnostics),
+                    subtitle = stringResource(KMR.strings.pref_action_button_diagnostics_summary),
+                    onClick = {
+                        context.startActivity(
+                            eu.kanade.tachiyomi.ui.reader.actionbutton.ActionButtonDiagnosticsActivity
+                                .newIntent(context),
+                        )
+                    },
+                ),
                 // KMK <--
             ),
         )
