@@ -175,7 +175,7 @@ class ActionButtonDiagnosticsActivity : Activity() {
 
         private const val SPB_SNAPSHOT =
             "for f in $(find /sys -ipath '*spb*' -type f 2>/dev/null | head -300); " +
-                "do echo \"$f=$(head -c 120 $f 2>/dev/null | tr '\\n' ' ')\"; done"
+                "do echo \"\$f=$(head -c 120 \$f 2>/dev/null | tr '\\n' ' ')\"; done"
 
         private val PRESETS = listOf(
             "event7 driver" to "ls -la /sys/class/input/event7/device/ /sys/class/input/event8/device/; " +
