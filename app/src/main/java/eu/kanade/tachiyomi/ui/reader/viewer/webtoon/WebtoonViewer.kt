@@ -344,6 +344,19 @@ class WebtoonViewer(
         }
     }
 
+    // KMK -->
+    /**
+     * Scrolls a step in response to one action-button pulse. [forward] false reverses it; the
+     * reader's invert preference is already applied by the caller. One tap/swipe pulse scrolls a
+     * fraction of a screen scaled by the configured strength.
+     */
+    fun actionButtonScroll(forward: Boolean, magnitude: Int = 1) {
+        val step = (scrollDistance * ACTION_BUTTON_STEP_FRACTION * config.actionButtonScrollStep * magnitude).toInt()
+        val dy = if (forward) step else -step
+        recycler.smoothScrollBy(0, dy)
+    }
+    // KMK <--
+
     /**
      * Scrolls one screen over a period of time
      */
@@ -396,10 +409,6 @@ class WebtoonViewer(
     override fun handleKeyEvent(event: KeyEvent): Boolean {
         val isUp = event.action == KeyEvent.ACTION_UP
 
-        // KMK -->
-        if (handleActionButtonKey(event)) return true
-        // KMK <--
-
         when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 if (!config.volumeKeysEnabled || activity.viewModel.state.value.menuVisible) {
@@ -436,54 +445,8 @@ class WebtoonViewer(
      * return true if the event was handled, false otherwise.
      */
     override fun handleGenericMotionEvent(event: MotionEvent): Boolean {
-        // KMK -->
-        return handleActionButtonMotion(event)
-        // KMK <--
+        return false
     }
-
-    // KMK -->
-    /**
-     * Scrolls the strip when the learned action button keys are pressed. Every key event,
-     * including auto-repeats while a swipe continues, scrolls one step.
-     */
-    private fun handleActionButtonKey(event: KeyEvent): Boolean {
-        if (!config.actionButtonEnabled || activity.viewModel.state.value.menuVisible) return false
-        val direction = when (event.keyCode) {
-            KeyEvent.KEYCODE_UNKNOWN -> return false
-            config.actionButtonKeyDown -> 1
-            config.actionButtonKeyUp -> -1
-            else -> return false
-        }
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            actionButtonScroll(direction.toFloat())
-        }
-        return true
-    }
-
-    /**
-     * Some side buttons report swipes as scroll axes (like a rotary encoder) instead of keys.
-     * Pointer devices (mouse, touchpad) are left to the RecyclerView's own handling.
-     */
-    private fun handleActionButtonMotion(event: MotionEvent): Boolean {
-        if (!config.actionButtonEnabled || activity.viewModel.state.value.menuVisible) return false
-        if (event.action != MotionEvent.ACTION_SCROLL) return false
-        if (event.isFromSource(android.view.InputDevice.SOURCE_CLASS_POINTER)) return false
-        val axis = listOf(MotionEvent.AXIS_SCROLL, MotionEvent.AXIS_VSCROLL, MotionEvent.AXIS_HSCROLL)
-            .map { event.getAxisValue(it) }
-            .firstOrNull { it != 0f }
-            ?: return false
-        // Positive axis values mean "up"/"forward" on rotary encoders, so negate for scrolling down
-        actionButtonScroll(-axis)
-        return true
-    }
-
-    private fun actionButtonScroll(amount: Float) {
-        val sign = if (config.actionButtonInverted) -1 else 1
-        val stepPx = activity.resources.displayMetrics.density * ACTION_BUTTON_STEP_DP * config.actionButtonScrollStep
-        val dy = (amount * stepPx * sign).toInt()
-        if (dy != 0) recycler.smoothScrollBy(0, dy)
-    }
-    // KMK <--
 
     /**
      * Notifies adapter of changes around the current page to trigger a relayout in the recycler.
@@ -502,6 +465,5 @@ class WebtoonViewer(
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 4
 
-// KMK -->
-private const val ACTION_BUTTON_STEP_DP = 40f
-// KMK <--
+// KMK: fraction of one scroll "page" moved per action-button pulse at strength 1
+private const val ACTION_BUTTON_STEP_FRACTION = 0.12f

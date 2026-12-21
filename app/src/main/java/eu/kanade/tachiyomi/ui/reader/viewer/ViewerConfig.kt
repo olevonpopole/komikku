@@ -26,8 +26,6 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
     var actionButtonEnabled = false
     var actionButtonInverted = false
     var actionButtonScrollStep = 3
-    var actionButtonKeyDown = android.view.KeyEvent.KEYCODE_ZOOM_IN
-    var actionButtonKeyUp = android.view.KeyEvent.KEYCODE_ZOOM_OUT
     // KMK <--
     var alwaysShowChapterTransition = true
     var navigationMode = 0
@@ -68,18 +66,10 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
         // KMK -->
         readerPreferences.readWithActionButton
             .register({ actionButtonEnabled = it })
-
         readerPreferences.readWithActionButtonInverted
             .register({ actionButtonInverted = it })
-
         readerPreferences.actionButtonScrollStep
             .register({ actionButtonScrollStep = it })
-
-        readerPreferences.actionButtonKeyDown
-            .register({ actionButtonKeyDown = it })
-
-        readerPreferences.actionButtonKeyUp
-            .register({ actionButtonKeyUp = it })
         // KMK <--
 
         readerPreferences.alwaysShowChapterTransition

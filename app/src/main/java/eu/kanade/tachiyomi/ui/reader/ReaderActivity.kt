@@ -91,7 +91,6 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Error
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Success
-import eu.kanade.tachiyomi.ui.reader.actionbutton.ActionButtonAccessibilityService
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
@@ -111,7 +110,6 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
-import exh.log.xLogD
 import exh.source.isEhBasedSource
 import exh.util.defaultReaderType
 import exh.util.mangaType
@@ -168,6 +166,18 @@ class ReaderActivity : BaseActivity() {
     }
 
     private val readerPreferences = Injekt.get<ReaderPreferences>()
+
+    // KMK -->
+    private val actionButtonReader by lazy {
+        eu.kanade.tachiyomi.ui.reader.actionbutton.ShizukuActionButtonReader(
+            activity = this,
+            preferences = readerPreferences,
+            onScroll = { forward, magnitude ->
+                (viewModel.state.value.viewer as? WebtoonViewer)?.actionButtonScroll(forward, magnitude)
+            },
+        )
+    }
+    // KMK <--
     private val preferences = Injekt.get<BasePreferences>()
 
     // KMK -->
@@ -532,9 +542,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun onPause() {
         // KMK -->
-        if (ActionButtonAccessibilityService.activeReader?.get() === this) {
-            ActionButtonAccessibilityService.activeReader = null
-        }
+        actionButtonReader.stop()
         // KMK <--
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
@@ -555,19 +563,19 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
         viewModel.restartReadTimer()
 
-        // KMK -->
-        ActionButtonAccessibilityService.activeReader = java.lang.ref.WeakReference(this)
-        if (readerPreferences.actionButtonLearn.get()) {
-            actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
-            toast(KMR.strings.action_button_learn_down, Toast.LENGTH_LONG)
-        }
-        // KMK <--
-
         // AM (DISCORD) -->
         updateDiscordRPC(exitingReader = false)
         // <-- AM (DISCORD)
 
         setMenuVisibility(viewModel.state.value.menuVisible)
+
+        // KMK -->
+        if (readerPreferences.readWithActionButton.get() &&
+            viewModel.state.value.viewer is WebtoonViewer
+        ) {
+            actionButtonReader.start()
+        }
+        // KMK <--
     }
 
     /**
@@ -620,116 +628,15 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // KMK -->
-        showActionButtonDebug(event)
-        if (learnActionButtonKey(event)) return true
-        // KMK <--
         val handled = viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
         return handled || super.dispatchKeyEvent(event)
     }
-
-    // KMK -->
-    private var actionButtonDebugToast: Toast? = null
-    private var actionButtonDebugLastMotion = 0L
-    private var actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
-
-    private fun showActionButtonDebugText(text: String) {
-        xLogD("ActionButton: $text")
-        actionButtonDebugToast?.cancel()
-        actionButtonDebugToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
-    }
-
-    private var actionButtonLastServiceEvent: Pair<Long, Int>? = null
-
-    /**
-     * [fromService] marks events seen by the accessibility service. When the app later receives the
-     * same event too, the toast says "[A11y+App]" instead of overwriting the service's toast.
-     */
-    private fun showActionButtonDebug(event: KeyEvent, fromService: Boolean = false) {
-        if (!readerPreferences.actionButtonDebug.get() || event.action != KeyEvent.ACTION_DOWN) return
-        val id = event.downTime to event.keyCode
-        val prefix = when {
-            fromService -> {
-                actionButtonLastServiceEvent = id
-                "[A11y] "
-            }
-            actionButtonLastServiceEvent == id -> "[A11y+App] "
-            else -> "[App] "
-        }
-        showActionButtonDebugText(
-            "${prefix}Key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode})\n" +
-                "scan=${event.scanCode} repeat=${event.repeatCount} " +
-                "device=${event.device?.name ?: event.deviceId}",
-        )
-    }
-
-    private fun showActionButtonDebug(event: MotionEvent) {
-        if (!readerPreferences.actionButtonDebug.get()) return
-        if (event.actionMasked == MotionEvent.ACTION_HOVER_MOVE) return
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - actionButtonDebugLastMotion < 250) return
-        actionButtonDebugLastMotion = now
-        val axes = listOf(
-            "SCROLL" to MotionEvent.AXIS_SCROLL,
-            "VSCROLL" to MotionEvent.AXIS_VSCROLL,
-            "HSCROLL" to MotionEvent.AXIS_HSCROLL,
-            "X" to MotionEvent.AXIS_X,
-            "Y" to MotionEvent.AXIS_Y,
-        ).joinToString(" ") { (name, axis) -> "$name=${"%.2f".format(event.getAxisValue(axis))}" }
-        showActionButtonDebugText(
-            "Motion ${MotionEvent.actionToString(event.actionMasked)} source=0x${event.source.toString(16)}\n" +
-                "$axes device=${event.device?.name ?: event.deviceId}",
-        )
-    }
-
-    /**
-     * Key events seen by [ActionButtonAccessibilityService] before the system and the app.
-     * Only learning and the learned action button keys are consumed; everything else keeps
-     * its normal path so volume keys etc. are not handled twice.
-     */
-    fun handleActionButtonServiceKey(event: KeyEvent): Boolean {
-        showActionButtonDebug(event, fromService = true)
-        if (readerPreferences.actionButtonLearn.get()) {
-            return learnActionButtonKey(event)
-        }
-        val enabled = readerPreferences.readWithActionButton.get()
-        val isActionKey = event.keyCode == readerPreferences.actionButtonKeyDown.get() ||
-            event.keyCode == readerPreferences.actionButtonKeyUp.get()
-        if (!enabled || !isActionKey) return false
-        return viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
-    }
-
-    /**
-     * While learning, the first pressed key becomes "scroll down", the next different key "scroll up".
-     * Back is never captured so the reader can still be left.
-     */
-    private fun learnActionButtonKey(event: KeyEvent): Boolean {
-        if (!readerPreferences.actionButtonLearn.get()) return false
-        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_UNKNOWN) return false
-        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
-        if (actionButtonLearnedDown == KeyEvent.KEYCODE_UNKNOWN) {
-            actionButtonLearnedDown = event.keyCode
-            toast(KMR.strings.action_button_learn_up)
-        } else if (event.keyCode != actionButtonLearnedDown) {
-            readerPreferences.actionButtonKeyDown.set(actionButtonLearnedDown)
-            readerPreferences.actionButtonKeyUp.set(event.keyCode)
-            readerPreferences.readWithActionButton.set(true)
-            readerPreferences.actionButtonLearn.set(false)
-            actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
-            toast(KMR.strings.action_button_learn_done)
-        }
-        return true
-    }
-    // KMK <--
 
     /**
      * Dispatches a generic motion event. If the viewer doesn't handle it, call the default
      * implementation.
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        // KMK -->
-        showActionButtonDebug(event)
-        // KMK <--
         val handled = viewModel.state.value.viewer?.handleGenericMotionEvent(event) ?: false
         return handled || super.dispatchGenericMotionEvent(event)
     }

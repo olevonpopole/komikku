@@ -175,31 +175,19 @@ class ReaderPreferences(
     )
 
     // KMK -->
-    /** Scroll long-strip readers with a hardware action/camera button swipe (e.g. Honor Magic). */
+    /**
+     * Scroll long-strip chapters with a hardware side/action button (e.g. Honor Magic shortcut
+     * button) read through Shizuku. See [eu.kanade.tachiyomi.ui.reader.actionbutton.ShizukuActionButtonReader].
+     */
     val readWithActionButton: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button", false)
 
-    val readWithActionButtonInverted: Preference<Boolean> = preferenceStore.getBoolean(
-        "reader_action_button_inverted",
-        false,
-    )
+    val readWithActionButtonInverted: Preference<Boolean> =
+        preferenceStore.getBoolean("reader_action_button_inverted", false)
 
-    /** Scroll strength per button event, 1..10. */
+    /** Scroll strength per button pulse, 1..10. */
     val actionButtonScrollStep: Preference<Int> = preferenceStore.getInt("reader_action_button_scroll_step", 3)
 
-    val actionButtonKeyDown: Preference<Int> = preferenceStore.getInt(
-        "reader_action_button_key_down",
-        android.view.KeyEvent.KEYCODE_ZOOM_IN,
-    )
-
-    val actionButtonKeyUp: Preference<Int> = preferenceStore.getInt(
-        "reader_action_button_key_up",
-        android.view.KeyEvent.KEYCODE_ZOOM_OUT,
-    )
-
-    /** When set, the reader records the next two button events as "scroll down" / "scroll up". */
-    val actionButtonLearn: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button_learn", false)
-
-    /** Shows every received key / motion event as a toast in the reader. */
+    /** Shows each received button pulse as a toast, for troubleshooting. */
     val actionButtonDebug: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button_debug", false)
     // KMK <--
 
