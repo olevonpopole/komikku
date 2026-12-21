@@ -68,12 +68,20 @@ class ActionButtonDiagnosticsActivity : Activity() {
                     Array<String>::class.java,
                     String::class.java,
                 ).apply { isAccessible = true }
-                val proc = method.invoke(null, arrayOf("getevent", "-lt"), null, null) as Process
+                fun run(vararg cmd: String) = method.invoke(null, arrayOf(*cmd), null, null) as Process
+
+                append("== Input devices (getevent -pl) ==")
+                val info = run("getevent", "-pl")
+                BufferedReader(InputStreamReader(info.inputStream)).useLines { lines -> lines.forEach(::append) }
+                info.waitFor()
+
+                append("\n== Live events (do not touch the screen) ==")
+                val proc = run("getevent", "-lt")
                 process = proc
                 BufferedReader(InputStreamReader(proc.inputStream)).useLines { lines ->
                     lines.forEach { line ->
-                        // Touchscreen streams are noise for this test
-                        if ("ABS_MT_" !in line && "SYN_REPORT" !in line) append(line)
+                        // Skip startup device list and frame separators; keep ABS axes this time
+                        if ("SYN_REPORT" !in line && "add device" !in line && "  name:" !in line) append(line)
                     }
                 }
                 append("getevent exited: ${proc.waitFor()}")
