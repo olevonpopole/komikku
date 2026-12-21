@@ -527,6 +527,7 @@ object SettingsReaderScreen : SearchableSettings {
         val actionButtonKeyUp by readerPreferences.actionButtonKeyUp.collectAsState()
         val actionButtonLearnPref = readerPreferences.actionButtonLearn
         val actionButtonLearn by actionButtonLearnPref.collectAsState()
+        val context = androidx.compose.ui.platform.LocalContext.current
         // KMK <--
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_reader_navigation),
@@ -576,6 +577,16 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.actionButtonDebug,
                     title = stringResource(KMR.strings.pref_action_button_debug),
                     subtitle = stringResource(KMR.strings.pref_action_button_debug_summary),
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.pref_action_button_accessibility),
+                    subtitle = stringResource(KMR.strings.pref_action_button_accessibility_summary),
+                    onClick = {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    },
                 ),
                 // KMK <--
             ),

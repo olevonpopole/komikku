@@ -91,6 +91,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Error
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Success
+import eu.kanade.tachiyomi.ui.reader.actionbutton.ActionButtonAccessibilityService
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
@@ -530,6 +531,11 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        // KMK -->
+        if (ActionButtonAccessibilityService.activeReader?.get() === this) {
+            ActionButtonAccessibilityService.activeReader = null
+        }
+        // KMK <--
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }
@@ -550,6 +556,7 @@ class ReaderActivity : BaseActivity() {
         viewModel.restartReadTimer()
 
         // KMK -->
+        ActionButtonAccessibilityService.activeReader = java.lang.ref.WeakReference(this)
         if (readerPreferences.actionButtonLearn.get()) {
             actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
             toast(KMR.strings.action_button_learn_down, Toast.LENGTH_LONG)
@@ -632,10 +639,10 @@ class ReaderActivity : BaseActivity() {
         actionButtonDebugToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
     }
 
-    private fun showActionButtonDebug(event: KeyEvent) {
+    private fun showActionButtonDebug(event: KeyEvent, prefix: String = "") {
         if (!readerPreferences.actionButtonDebug.get() || event.action != KeyEvent.ACTION_DOWN) return
         showActionButtonDebugText(
-            "Key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode})\n" +
+            "${prefix}Key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode})\n" +
                 "scan=${event.scanCode} repeat=${event.repeatCount} " +
                 "device=${event.device?.name ?: event.deviceId}",
         )
@@ -658,6 +665,23 @@ class ReaderActivity : BaseActivity() {
             "Motion ${MotionEvent.actionToString(event.actionMasked)} source=0x${event.source.toString(16)}\n" +
                 "$axes device=${event.device?.name ?: event.deviceId}",
         )
+    }
+
+    /**
+     * Key events seen by [ActionButtonAccessibilityService] before the system and the app.
+     * Only learning and the learned action button keys are consumed; everything else keeps
+     * its normal path so volume keys etc. are not handled twice.
+     */
+    fun handleActionButtonServiceKey(event: KeyEvent): Boolean {
+        showActionButtonDebug(event, prefix = "[A11y] ")
+        if (readerPreferences.actionButtonLearn.get()) {
+            return learnActionButtonKey(event)
+        }
+        val enabled = readerPreferences.readWithActionButton.get()
+        val isActionKey = event.keyCode == readerPreferences.actionButtonKeyDown.get() ||
+            event.keyCode == readerPreferences.actionButtonKeyUp.get()
+        if (!enabled || !isActionKey) return false
+        return viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
     }
 
     /**
