@@ -172,8 +172,12 @@ class ReaderActivity : BaseActivity() {
         eu.kanade.tachiyomi.ui.reader.actionbutton.ShizukuActionButtonReader(
             activity = this,
             preferences = readerPreferences,
-            onScroll = { forward, magnitude ->
-                (viewModel.state.value.viewer as? WebtoonViewer)?.actionButtonScroll(forward, magnitude)
+            onHoldStart = {
+                val forward = !readerPreferences.readWithActionButtonInverted.get()
+                (viewModel.state.value.viewer as? WebtoonViewer)?.actionButtonStartScroll(forward)
+            },
+            onHoldStop = {
+                (viewModel.state.value.viewer as? WebtoonViewer)?.actionButtonStopScroll()
             },
         )
     }

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.widget.Toast
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import exh.log.xLogD
@@ -18,21 +17,21 @@ import kotlin.concurrent.thread
 /**
  * KMK: Reads the Honor side/action button through Shizuku.
  *
- * MagicOS never dispatches this button to apps (the swipe/zoom mode is gated behind a
- * signature|privileged permission), but the raw kernel device still emits key pulses outside the
- * camera: KEY_MACRO19 on touch/swipe and KEY_MACRO20 on a firm press. With Shizuku's shell rights
- * we can read /dev/input directly and turn those pulses into reader scrolling.
+ * MagicOS never dispatches this button to apps (its swipe/zoom mode is gated behind a
+ * signature|privileged permission), but the raw kernel device still emits a key pulse outside the
+ * camera: KEY_MACRO19 goes DOWN when the finger touches the button and UP when it is released.
+ * With Shizuku's shell rights we read /dev/input directly and turn hold/release into scrolling:
  *
- * - Each MACRO19 pulse (tap or one swipe step) scrolls one step forward.
- * - A MACRO20 press scrolls back by a larger jump.
- * - The reader's invert preference swaps both directions.
+ * - Finger down -> start scrolling, finger up -> stop. Hold the button to scroll a long strip.
+ * - The reader's invert preference chooses the direction; speed comes from its own setting.
  *
  * Only active while the owning reader is in the foreground; the process is killed on stop.
  */
 class ShizukuActionButtonReader(
     private val activity: Activity,
     private val preferences: ReaderPreferences,
-    private val onScroll: (forward: Boolean, magnitude: Int) -> Unit,
+    private val onHoldStart: () -> Unit,
+    private val onHoldStop: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
 
@@ -41,7 +40,15 @@ class ShizukuActionButtonReader(
 
     @Volatile
     private var reading = false
-    private val lastPulse = HashMap<String, Long>()
+
+    private var holding = false
+
+    private val watchdog = Runnable {
+        if (holding) {
+            holding = false
+            onHoldStop()
+        }
+    }
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { _, result ->
         if (result == PackageManager.PERMISSION_GRANTED) {
@@ -67,7 +74,11 @@ class ShizukuActionButtonReader(
         runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
         process?.destroy()
         process = null
-        lastPulse.clear()
+        main.removeCallbacks(watchdog)
+        if (holding) {
+            holding = false
+            main.post { onHoldStop() }
+        }
     }
 
     private fun startReading() {
@@ -114,24 +125,28 @@ class ShizukuActionButtonReader(
     }
 
     private fun handleLine(line: String) {
-        val key = when {
-            KEY_SWIPE in line && "DOWN" in line -> KEY_SWIPE
-            KEY_PRESS in line && "DOWN" in line -> KEY_PRESS
-            else -> return
+        if (KEY_HOLD !in line) return
+        when {
+            "DOWN" in line -> onDown()
+            "UP" in line -> onUp()
         }
-        val now = SystemClock.uptimeMillis()
-        val last = lastPulse[key] ?: 0L
-        if (now - last < DEBOUNCE_MS) return
-        lastPulse[key] = now
+    }
 
-        val inverted = preferences.readWithActionButtonInverted.get()
-        if (preferences.actionButtonDebug.get()) {
-            toast("Button $key")
-        }
-        when (key) {
-            KEY_SWIPE -> main.post { onScroll(!inverted, 1) }
-            KEY_PRESS -> main.post { onScroll(inverted, PRESS_MAGNITUDE) }
-        }
+    private fun onDown() {
+        if (holding) return
+        holding = true
+        if (preferences.actionButtonDebug.get()) toast("Button down")
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, MAX_HOLD_MS)
+        main.post { onHoldStart() }
+    }
+
+    private fun onUp() {
+        if (!holding) return
+        holding = false
+        if (preferences.actionButtonDebug.get()) toast("Button up")
+        main.removeCallbacks(watchdog)
+        main.post { onHoldStop() }
     }
 
     private fun toast(text: String) {
@@ -151,10 +166,10 @@ class ShizukuActionButtonReader(
 
     companion object {
         private const val REQUEST_CODE = 4713
-        private const val DEBOUNCE_MS = 35L
-        private const val PRESS_MAGNITUDE = 3
-        private const val KEY_SWIPE = "KEY_MACRO19"
-        private const val KEY_PRESS = "KEY_MACRO20"
+
+        // Safety stop if a release event is ever missed, so scrolling cannot run away.
+        private const val MAX_HOLD_MS = 12_000L
+        private const val KEY_HOLD = "KEY_MACRO19"
         private const val DEVICE_NAME = "input_spb_press"
         private const val FALLBACK_DEVICE = "/dev/input/event7"
         private val ADD_DEVICE = Regex("""add device \d+: (/dev/input/event\d+)""")

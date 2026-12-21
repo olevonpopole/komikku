@@ -22,8 +22,12 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -345,15 +349,35 @@ class WebtoonViewer(
     }
 
     // KMK -->
+    private var actionButtonScrollJob: Job? = null
+
     /**
-     * Scrolls a step in response to one action-button pulse. [forward] false reverses it; the
-     * reader's invert preference is already applied by the caller. One tap/swipe pulse scrolls a
-     * fraction of a screen scaled by the configured strength.
+     * Starts continuous scrolling while the action button is held. [forward] false reverses it; the
+     * reader's invert preference is already applied by the caller. Speed is taken from the
+     * configured 1..10 step. Call [actionButtonStopScroll] when the button is released.
      */
-    fun actionButtonScroll(forward: Boolean, magnitude: Int = 1) {
-        val step = (scrollDistance * ACTION_BUTTON_STEP_FRACTION * config.actionButtonScrollStep * magnitude).toInt()
-        val dy = if (forward) step else -step
-        recycler.smoothScrollBy(0, dy)
+    fun actionButtonStartScroll(forward: Boolean) {
+        actionButtonScrollJob?.cancel()
+        val density = activity.resources.displayMetrics.density
+        val pxPerSecond = config.actionButtonScrollStep * ACTION_BUTTON_SPEED_UNIT_DP * density
+        val dir = if (forward) 1 else -1
+        actionButtonScrollJob = scope.launch {
+            var last = android.os.SystemClock.uptimeMillis()
+            while (isActive) {
+                val now = android.os.SystemClock.uptimeMillis()
+                val dy = (pxPerSecond * (now - last) / 1000f * dir).toInt()
+                if (dy != 0) {
+                    recycler.scrollBy(0, dy)
+                    last = now
+                }
+                delay(ACTION_BUTTON_FRAME_MS)
+            }
+        }
+    }
+
+    fun actionButtonStopScroll() {
+        actionButtonScrollJob?.cancel()
+        actionButtonScrollJob = null
     }
     // KMK <--
 
@@ -465,5 +489,6 @@ class WebtoonViewer(
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 4
 
-// KMK: fraction of one scroll "page" moved per action-button pulse at strength 1
-private const val ACTION_BUTTON_STEP_FRACTION = 0.12f
+// KMK: scroll speed in dp/s per action-button speed step (1..10), and the ticker frame interval
+private const val ACTION_BUTTON_SPEED_UNIT_DP = 200f
+private const val ACTION_BUTTON_FRAME_MS = 12L

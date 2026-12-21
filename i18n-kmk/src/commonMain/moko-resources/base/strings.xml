@@ -246,9 +246,9 @@
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
     <!-- Reader action button (Shizuku) -->
     <string name="pref_read_with_action_button">Action button scrolling</string>
-    <string name="pref_read_with_action_button_summary">Scroll long strips with a side action/camera button via Shizuku. Swipe the button to scroll, press to go back</string>
+    <string name="pref_read_with_action_button_summary">Scroll long strips with a side action/camera button via Shizuku. Hold the button to scroll, release to stop</string>
     <string name="pref_read_with_action_button_inverted">Invert action button direction</string>
-    <string name="pref_action_button_scroll_step">Action button scroll strength</string>
+    <string name="pref_action_button_scroll_step">Action button scroll speed</string>
     <string name="pref_action_button_debug">Show button pulses</string>
     <string name="pref_action_button_debug_summary">Shows each button pulse the reader receives, for troubleshooting</string>
     <string name="action_button_shizuku_missing">Shizuku is not running. Start Shizuku to use action button scrolling</string>
