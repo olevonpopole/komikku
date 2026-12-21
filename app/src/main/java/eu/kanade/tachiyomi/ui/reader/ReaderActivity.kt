@@ -639,8 +639,23 @@ class ReaderActivity : BaseActivity() {
         actionButtonDebugToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
     }
 
-    private fun showActionButtonDebug(event: KeyEvent, prefix: String = "") {
+    private var actionButtonLastServiceEvent: Pair<Long, Int>? = null
+
+    /**
+     * [fromService] marks events seen by the accessibility service. When the app later receives the
+     * same event too, the toast says "[A11y+App]" instead of overwriting the service's toast.
+     */
+    private fun showActionButtonDebug(event: KeyEvent, fromService: Boolean = false) {
         if (!readerPreferences.actionButtonDebug.get() || event.action != KeyEvent.ACTION_DOWN) return
+        val id = event.downTime to event.keyCode
+        val prefix = when {
+            fromService -> {
+                actionButtonLastServiceEvent = id
+                "[A11y] "
+            }
+            actionButtonLastServiceEvent == id -> "[A11y+App] "
+            else -> "[App] "
+        }
         showActionButtonDebugText(
             "${prefix}Key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode})\n" +
                 "scan=${event.scanCode} repeat=${event.repeatCount} " +
@@ -673,7 +688,7 @@ class ReaderActivity : BaseActivity() {
      * its normal path so volume keys etc. are not handled twice.
      */
     fun handleActionButtonServiceKey(event: KeyEvent): Boolean {
-        showActionButtonDebug(event, prefix = "[A11y] ")
+        showActionButtonDebug(event, fromService = true)
         if (readerPreferences.actionButtonLearn.get()) {
             return learnActionButtonKey(event)
         }
