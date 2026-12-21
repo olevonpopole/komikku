@@ -244,4 +244,17 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <!-- Reader action button -->
+    <string name="pref_read_with_action_button">Action button scrolling</string>
+    <string name="pref_read_with_action_button_summary">Swipe over a side action/camera button to scroll long strips</string>
+    <string name="pref_read_with_action_button_inverted">Invert action button direction</string>
+    <string name="pref_action_button_scroll_step">Action button scroll strength</string>
+    <string name="pref_action_button_learn">Learn action button</string>
+    <string name="pref_action_button_learn_summary">Down: %1$s, Up: %2$s. Enable, then open the reader and swipe down, then up</string>
+    <string name="pref_action_button_learn_pending">Open the reader and swipe down, then up over the button</string>
+    <string name="pref_action_button_debug">Show button events</string>
+    <string name="pref_action_button_debug_summary">Shows every button and scroll event the reader receives. Use it to check what your button sends</string>
+    <string name="action_button_learn_down">Swipe down over the action button</string>
+    <string name="action_button_learn_up">Now swipe up over the action button</string>
+    <string name="action_button_learn_done">Action button learned</string>
 </resources>

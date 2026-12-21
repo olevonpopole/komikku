@@ -518,6 +518,16 @@ object SettingsReaderScreen : SearchableSettings {
     private fun getNavigationGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
         val readWithVolumeKeysPref = readerPreferences.readWithVolumeKeys
         val readWithVolumeKeys by readWithVolumeKeysPref.collectAsState()
+        // KMK -->
+        val actionButtonPref = readerPreferences.readWithActionButton
+        val actionButton by actionButtonPref.collectAsState()
+        val actionButtonStepPref = readerPreferences.actionButtonScrollStep
+        val actionButtonStep by actionButtonStepPref.collectAsState()
+        val actionButtonKeyDown by readerPreferences.actionButtonKeyDown.collectAsState()
+        val actionButtonKeyUp by readerPreferences.actionButtonKeyUp.collectAsState()
+        val actionButtonLearnPref = readerPreferences.actionButtonLearn
+        val actionButtonLearn by actionButtonLearnPref.collectAsState()
+        // KMK <--
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_reader_navigation),
             preferenceItems = persistentListOf(
@@ -530,6 +540,44 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_read_with_volume_keys_inverted),
                     enabled = readWithVolumeKeys,
                 ),
+                // KMK -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = actionButtonPref,
+                    title = stringResource(KMR.strings.pref_read_with_action_button),
+                    subtitle = stringResource(KMR.strings.pref_read_with_action_button_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.readWithActionButtonInverted,
+                    title = stringResource(KMR.strings.pref_read_with_action_button_inverted),
+                    enabled = actionButton,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    value = actionButtonStep,
+                    valueRange = 1..10,
+                    title = stringResource(KMR.strings.pref_action_button_scroll_step),
+                    valueString = actionButtonStep.toString(),
+                    enabled = actionButton,
+                    onValueChanged = { actionButtonStepPref.set(it) },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = actionButtonLearnPref,
+                    title = stringResource(KMR.strings.pref_action_button_learn),
+                    subtitle = if (actionButtonLearn) {
+                        stringResource(KMR.strings.pref_action_button_learn_pending)
+                    } else {
+                        stringResource(
+                            KMR.strings.pref_action_button_learn_summary,
+                            android.view.KeyEvent.keyCodeToString(actionButtonKeyDown),
+                            android.view.KeyEvent.keyCodeToString(actionButtonKeyUp),
+                        )
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.actionButtonDebug,
+                    title = stringResource(KMR.strings.pref_action_button_debug),
+                    subtitle = stringResource(KMR.strings.pref_action_button_debug_summary),
+                ),
+                // KMK <--
             ),
         )
     }

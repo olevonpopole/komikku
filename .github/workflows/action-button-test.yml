@@ -1,0 +1,81 @@
+name: Action button test APK
+
+on:
+  push:
+    branches:
+      - feat/action-button-scroll
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-button-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
+        with:
+          cache-read-only: false
+      - name: Use separate package id for side-by-side test install
+        run: sed -i 's/applicationId = "app.komikku.android17fix"/applicationId = "app.komikku.actionbutton"/' app/build.gradle.kts
+      - name: Format source
+        run: ./gradlew spotlessApply
+      - name: Check formatting
+        run: |
+          ./gradlew spotlessCheck
+          git diff -- . ':!app/build.gradle.kts' > formatting.patch
+          git diff --exit-code -- . ':!app/build.gradle.kts'
+      - name: Build complete universal APK
+        run: ./gradlew assemblePreview
+      - name: Run unit tests
+        run: ./gradlew testReleaseUnitTest
+      - name: Verify database migrations
+        run: ./gradlew verifySqlDelightMigration
+      - name: Verify signature and package
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/preview/app-universal-preview.apk
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
+          "$TOOLS/aapt" dump badging "$APK" > badging.txt
+          grep -q "package: name='app.komikku.actionbutton.beta'" badging.txt
+          grep -q "com.android.permission.GET_INSTALLED_APPS" badging.txt
+          cp "$APK" Komikku-ActionButton-Test.apk
+          sha256sum Komikku-ActionButton-Test.apk > SHA256SUMS.txt
+          printf 'Commit: %s\nPackage: app.komikku.actionbutton.beta\nSigning: Android debug certificate generated on the runner (preview build)\n' "$GITHUB_SHA" > BUILD-INFO.txt
+      - name: Upload signed universal APK
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: Komikku-ActionButton-Test
+          path: |
+            Komikku-ActionButton-Test.apk
+            SHA256SUMS.txt
+            BUILD-INFO.txt
+            signature.txt
+            badging.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-diagnostics
+          path: |
+            formatting.patch
+            **/build/reports/
+          retention-days: 14

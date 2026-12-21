@@ -396,6 +396,10 @@ class WebtoonViewer(
     override fun handleKeyEvent(event: KeyEvent): Boolean {
         val isUp = event.action == KeyEvent.ACTION_UP
 
+        // KMK -->
+        if (handleActionButtonKey(event)) return true
+        // KMK <--
+
         when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
                 if (!config.volumeKeysEnabled || activity.viewModel.state.value.menuVisible) {
@@ -432,8 +436,54 @@ class WebtoonViewer(
      * return true if the event was handled, false otherwise.
      */
     override fun handleGenericMotionEvent(event: MotionEvent): Boolean {
-        return false
+        // KMK -->
+        return handleActionButtonMotion(event)
+        // KMK <--
     }
+
+    // KMK -->
+    /**
+     * Scrolls the strip when the learned action button keys are pressed. Every key event,
+     * including auto-repeats while a swipe continues, scrolls one step.
+     */
+    private fun handleActionButtonKey(event: KeyEvent): Boolean {
+        if (!config.actionButtonEnabled || activity.viewModel.state.value.menuVisible) return false
+        val direction = when (event.keyCode) {
+            KeyEvent.KEYCODE_UNKNOWN -> return false
+            config.actionButtonKeyDown -> 1
+            config.actionButtonKeyUp -> -1
+            else -> return false
+        }
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            actionButtonScroll(direction.toFloat())
+        }
+        return true
+    }
+
+    /**
+     * Some side buttons report swipes as scroll axes (like a rotary encoder) instead of keys.
+     * Pointer devices (mouse, touchpad) are left to the RecyclerView's own handling.
+     */
+    private fun handleActionButtonMotion(event: MotionEvent): Boolean {
+        if (!config.actionButtonEnabled || activity.viewModel.state.value.menuVisible) return false
+        if (event.action != MotionEvent.ACTION_SCROLL) return false
+        if (event.isFromSource(android.view.InputDevice.SOURCE_CLASS_POINTER)) return false
+        val axis = listOf(MotionEvent.AXIS_SCROLL, MotionEvent.AXIS_VSCROLL, MotionEvent.AXIS_HSCROLL)
+            .map { event.getAxisValue(it) }
+            .firstOrNull { it != 0f }
+            ?: return false
+        // Positive axis values mean "up"/"forward" on rotary encoders, so negate for scrolling down
+        actionButtonScroll(-axis)
+        return true
+    }
+
+    private fun actionButtonScroll(amount: Float) {
+        val sign = if (config.actionButtonInverted) -1 else 1
+        val stepPx = activity.resources.displayMetrics.density * ACTION_BUTTON_STEP_DP * config.actionButtonScrollStep
+        val dy = (amount * stepPx * sign).toInt()
+        if (dy != 0) recycler.smoothScrollBy(0, dy)
+    }
+    // KMK <--
 
     /**
      * Notifies adapter of changes around the current page to trigger a relayout in the recycler.
@@ -451,3 +501,7 @@ class WebtoonViewer(
 
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 4
+
+// KMK -->
+private const val ACTION_BUTTON_STEP_DP = 40f
+// KMK <--

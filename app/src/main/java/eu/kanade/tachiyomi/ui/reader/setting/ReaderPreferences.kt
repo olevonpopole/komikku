@@ -174,6 +174,35 @@ class ReaderPreferences(
         false,
     )
 
+    // KMK -->
+    /** Scroll long-strip readers with a hardware action/camera button swipe (e.g. Honor Magic). */
+    val readWithActionButton: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button", false)
+
+    val readWithActionButtonInverted: Preference<Boolean> = preferenceStore.getBoolean(
+        "reader_action_button_inverted",
+        false,
+    )
+
+    /** Scroll strength per button event, 1..10. */
+    val actionButtonScrollStep: Preference<Int> = preferenceStore.getInt("reader_action_button_scroll_step", 3)
+
+    val actionButtonKeyDown: Preference<Int> = preferenceStore.getInt(
+        "reader_action_button_key_down",
+        android.view.KeyEvent.KEYCODE_ZOOM_IN,
+    )
+
+    val actionButtonKeyUp: Preference<Int> = preferenceStore.getInt(
+        "reader_action_button_key_up",
+        android.view.KeyEvent.KEYCODE_ZOOM_OUT,
+    )
+
+    /** When set, the reader records the next two button events as "scroll down" / "scroll up". */
+    val actionButtonLearn: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button_learn", false)
+
+    /** Shows every received key / motion event as a toast in the reader. */
+    val actionButtonDebug: Preference<Boolean> = preferenceStore.getBoolean("reader_action_button_debug", false)
+    // KMK <--
+
     val navigationModePager: Preference<Int> = preferenceStore.getInt("reader_navigation_mode_pager", 0)
 
     val navigationModeWebtoon: Preference<Int> = preferenceStore.getInt("reader_navigation_mode_webtoon", 0)

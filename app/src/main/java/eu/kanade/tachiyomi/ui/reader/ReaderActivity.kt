@@ -109,6 +109,7 @@ import eu.kanade.tachiyomi.util.system.isNightMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogD
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import exh.source.isEhBasedSource
 import exh.util.defaultReaderType
@@ -548,6 +549,13 @@ class ReaderActivity : BaseActivity() {
         super.onResume()
         viewModel.restartReadTimer()
 
+        // KMK -->
+        if (readerPreferences.actionButtonLearn.get()) {
+            actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
+            toast(KMR.strings.action_button_learn_down, Toast.LENGTH_LONG)
+        }
+        // KMK <--
+
         // AM (DISCORD) -->
         updateDiscordRPC(exitingReader = false)
         // <-- AM (DISCORD)
@@ -605,15 +613,84 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // KMK -->
+        showActionButtonDebug(event)
+        if (learnActionButtonKey(event)) return true
+        // KMK <--
         val handled = viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
         return handled || super.dispatchKeyEvent(event)
     }
+
+    // KMK -->
+    private var actionButtonDebugToast: Toast? = null
+    private var actionButtonDebugLastMotion = 0L
+    private var actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
+
+    private fun showActionButtonDebugText(text: String) {
+        xLogD("ActionButton: $text")
+        actionButtonDebugToast?.cancel()
+        actionButtonDebugToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
+    }
+
+    private fun showActionButtonDebug(event: KeyEvent) {
+        if (!readerPreferences.actionButtonDebug.get() || event.action != KeyEvent.ACTION_DOWN) return
+        showActionButtonDebugText(
+            "Key ${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode})\n" +
+                "scan=${event.scanCode} repeat=${event.repeatCount} " +
+                "device=${event.device?.name ?: event.deviceId}",
+        )
+    }
+
+    private fun showActionButtonDebug(event: MotionEvent) {
+        if (!readerPreferences.actionButtonDebug.get()) return
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_MOVE) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - actionButtonDebugLastMotion < 250) return
+        actionButtonDebugLastMotion = now
+        val axes = listOf(
+            "SCROLL" to MotionEvent.AXIS_SCROLL,
+            "VSCROLL" to MotionEvent.AXIS_VSCROLL,
+            "HSCROLL" to MotionEvent.AXIS_HSCROLL,
+            "X" to MotionEvent.AXIS_X,
+            "Y" to MotionEvent.AXIS_Y,
+        ).joinToString(" ") { (name, axis) -> "$name=${"%.2f".format(event.getAxisValue(axis))}" }
+        showActionButtonDebugText(
+            "Motion ${MotionEvent.actionToString(event.actionMasked)} source=0x${event.source.toString(16)}\n" +
+                "$axes device=${event.device?.name ?: event.deviceId}",
+        )
+    }
+
+    /**
+     * While learning, the first pressed key becomes "scroll down", the next different key "scroll up".
+     * Back is never captured so the reader can still be left.
+     */
+    private fun learnActionButtonKey(event: KeyEvent): Boolean {
+        if (!readerPreferences.actionButtonLearn.get()) return false
+        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_UNKNOWN) return false
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
+        if (actionButtonLearnedDown == KeyEvent.KEYCODE_UNKNOWN) {
+            actionButtonLearnedDown = event.keyCode
+            toast(KMR.strings.action_button_learn_up)
+        } else if (event.keyCode != actionButtonLearnedDown) {
+            readerPreferences.actionButtonKeyDown.set(actionButtonLearnedDown)
+            readerPreferences.actionButtonKeyUp.set(event.keyCode)
+            readerPreferences.readWithActionButton.set(true)
+            readerPreferences.actionButtonLearn.set(false)
+            actionButtonLearnedDown = KeyEvent.KEYCODE_UNKNOWN
+            toast(KMR.strings.action_button_learn_done)
+        }
+        return true
+    }
+    // KMK <--
 
     /**
      * Dispatches a generic motion event. If the viewer doesn't handle it, call the default
      * implementation.
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        // KMK -->
+        showActionButtonDebug(event)
+        // KMK <--
         val handled = viewModel.state.value.viewer?.handleGenericMotionEvent(event) ?: false
         return handled || super.dispatchGenericMotionEvent(event)
     }
