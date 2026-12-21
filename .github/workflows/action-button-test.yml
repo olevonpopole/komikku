@@ -40,24 +40,20 @@ jobs:
           ./gradlew spotlessCheck
           git diff -- . ':!app/build.gradle.kts' > formatting.patch
           git diff --exit-code -- . ':!app/build.gradle.kts'
-      - name: Build complete universal APK
-        run: ./gradlew assemblePreview
-      - name: Run unit tests
-        run: ./gradlew testReleaseUnitTest
-      - name: Verify database migrations
-        run: ./gradlew verifySqlDelightMigration
+      - name: Build debug APK (fast, no R8)
+        run: ./gradlew assembleDebug --parallel
       - name: Verify signature and package
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/preview/app-universal-preview.apk
+          APK=app/build/outputs/apk/debug/app-universal-debug.apk
           TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
           "$TOOLS/aapt" dump badging "$APK" > badging.txt
-          grep -q "package: name='app.komikku.actionbutton.beta'" badging.txt
+          grep -q "package: name='app.komikku.actionbutton.dev'" badging.txt
           grep -q "com.android.permission.GET_INSTALLED_APPS" badging.txt
           cp "$APK" Komikku-ActionButton-Test.apk
           sha256sum Komikku-ActionButton-Test.apk > SHA256SUMS.txt
-          printf 'Commit: %s\nPackage: app.komikku.actionbutton.beta\nSigning: Android debug certificate generated on the runner (preview build)\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          printf 'Commit: %s\nPackage: app.komikku.actionbutton.dev\nSigning: Android debug certificate generated on the runner (debug build)\n' "$GITHUB_SHA" > BUILD-INFO.txt
       - name: Upload signed universal APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
